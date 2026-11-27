@@ -61,7 +61,11 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({ onBack }) => {
 
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
         <div className="lg:col-span-4 bg-gradient-to-b from-slate-900 to-slate-950 border-b lg:border-b-0 lg:border-r border-slate-800 flex flex-col">
-          <CharacterPreviewCanvas loadout={saveData.loadout} className="flex-1 min-h-[220px]" />
+          <CharacterPreviewCanvas
+            loadout={saveData.loadout}
+            showAnimationBar={true}
+            className="flex-1 min-h-[240px]"
+          />
         </div>
 
         <div className="lg:col-span-8 flex flex-col overflow-hidden">

@@ -1,4 +1,8 @@
-import { DEFAULT_OWNED_IDS } from '../game/characters/characterCatalog';
+import {
+  DEFAULT_OWNED_IDS,
+  LEGACY_CHARACTER_ID_MAP,
+  resolveCharacterId,
+} from '../game/characters/characterCatalog';
 import { MAP_CATALOG } from '../game/maps/mapCatalog';
 import { CharacterLoadout, SaveData } from '../game/types';
 
@@ -16,10 +20,10 @@ export function getTodaySeed(): string {
 }
 
 export const DEFAULT_LOADOUT: CharacterLoadout = {
-  characterId: 'char_bobo',
-  colorId: 'col_azul',
-  suitId: 'suit_basico',
-  hatId: 'hat_gorra',
+  characterId: 'char_futbolista',
+  colorId: 'col_original',
+  suitId: null,
+  hatId: null,
   glassesId: null,
   backpackId: null,
   celebrationId: 'cel_salto',
@@ -27,7 +31,7 @@ export const DEFAULT_LOADOUT: CharacterLoadout = {
 
 export function createInitialSaveData(): SaveData {
   return {
-    version: 1,
+    version: 2,
     playerName: 'Jugador',
     coins: 200,
     xp: 0,
@@ -46,6 +50,7 @@ export function createInitialSaveData(): SaveData {
     awardedMatchIds: [],
     settings: {
       quality: 'auto',
+      difficulty: 'normal',
       musicVolume: 0.45,
       sfxVolume: 0.75,
       muted: false,
@@ -75,17 +80,28 @@ function openDB(): Promise<IDBDatabase> {
   });
 }
 
+function normalizeLoadout(raw: Partial<CharacterLoadout> | undefined, base: CharacterLoadout): CharacterLoadout {
+  if (!raw) return { ...base };
+  return {
+    ...base,
+    ...raw,
+    characterId: resolveCharacterId(raw.characterId ?? base.characterId),
+  };
+}
+
 function normalizeSave(raw: Partial<SaveData> | null): SaveData {
   const base = createInitialSaveData();
   if (!raw) return base;
 
-  const mergedOwned = Array.from(new Set([...DEFAULT_OWNED_IDS, ...(raw.ownedIds ?? [])]));
+  const migratedOwned = (raw.ownedIds ?? []).map((id) => LEGACY_CHARACTER_ID_MAP[id] ?? id);
+  const mergedOwned = Array.from(new Set([...DEFAULT_OWNED_IDS, ...migratedOwned]));
   return {
     ...base,
     ...raw,
+    version: 2,
     ownedIds: mergedOwned,
-    loadout: { ...base.loadout, ...(raw.loadout ?? {}) },
-    favoriteLoadout: { ...base.favoriteLoadout, ...(raw.favoriteLoadout ?? {}) },
+    loadout: normalizeLoadout(raw.loadout, base.loadout),
+    favoriteLoadout: normalizeLoadout(raw.favoriteLoadout, base.favoriteLoadout),
     unlockedMaps: MAP_CATALOG.map((m) => m.id),
     records: raw.records ?? {},
     awardedMatchIds: (raw.awardedMatchIds ?? []).slice(-100),

@@ -1,13 +1,16 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { computeBotInput } from '../ai/BotAI';
+import { computeBotInput, createBotProfile } from '../ai/BotAI';
 import { soundEngine } from '../audio/SoundEngine';
 import { ThirdPersonCamera } from '../camera/ThirdPersonCamera';
 import { BOT_NAMES, COSMETIC_CATALOG } from '../characters/characterCatalog';
-import { animateCharacterRig, buildCharacterRig, CharacterAnimState, CharacterRig } from '../characters/CharacterMeshBuilder';
+import { animateCharacterRig, buildCharacterRig, CharacterRig } from '../characters/CharacterMeshBuilder';
 import { InputManager } from '../controls/InputManager';
+import { createSurfaceTexture } from '../effects/EnvironmentTextures';
+import { ParticleSystem } from '../effects/ParticleSystem';
 import { ActorPhysicsState, PhysicsWorld } from '../physics/PhysicsEngine';
 import {
+  CharacterAnimState,
   CharacterLoadout,
   ControlMode,
   GameMode,
@@ -148,6 +151,8 @@ export class GameEngine {
   private settings: GameSettings;
 
   private disposables: Array<{ dispose: () => void }> = [];
+  private particles: ParticleSystem;
+  private dustAccum = 0;
   private bannerText: string | null = '¡PREPÁRATE!';
   private bannerTimer = 1.5;
 
@@ -193,6 +198,7 @@ export class GameEngine {
     this.physics = new PhysicsWorld(opts.map);
     this.buildEnvironment();
     this.buildSceneryProps();
+    this.particles = new ParticleSystem(this.scene);
     this.spawnActors();
 
     const human = this.actors[0];
@@ -259,23 +265,41 @@ export class GameEngine {
         this.disposables.push(convTex);
         mat = new THREE.MeshStandardMaterial({ map: convTex, roughness: 0.45, metalness: 0.15 });
       } else if (def.surface === 'ice') {
+        const iceTex = createSurfaceTexture(def.color, 'ice', this.opts.map.theme);
+        if (iceTex) {
+          iceTex.anisotropy = maxAniso;
+          this.disposables.push(iceTex);
+        }
         mat = new THREE.MeshStandardMaterial({
-          color: new THREE.Color(def.color),
-          roughness: 0.12,
-          metalness: 0.18,
+          map: iceTex ?? undefined,
+          color: iceTex ? '#ffffff' : new THREE.Color(def.color),
+          roughness: 0.14,
+          metalness: 0.16,
         });
       } else if (def.surface === 'water') {
+        const watTex = createSurfaceTexture(def.color, 'water', this.opts.map.theme);
+        if (watTex) {
+          watTex.anisotropy = maxAniso;
+          this.disposables.push(watTex);
+        }
         mat = new THREE.MeshStandardMaterial({
-          color: new THREE.Color(def.color),
+          map: watTex ?? undefined,
+          color: watTex ? '#ffffff' : new THREE.Color(def.color),
           roughness: 0.18,
           metalness: 0.1,
           transparent: true,
-          opacity: 0.88,
+          opacity: 0.9,
         });
       } else {
+        const surfTex = createSurfaceTexture(def.color, def.surface, this.opts.map.theme);
+        if (surfTex) {
+          surfTex.anisotropy = maxAniso;
+          this.disposables.push(surfTex);
+        }
         mat = new THREE.MeshStandardMaterial({
-          color: new THREE.Color(def.color),
-          roughness: 0.55,
+          map: surfTex ?? undefined,
+          color: surfTex ? '#ffffff' : new THREE.Color(def.color),
+          roughness: 0.52,
           metalness: 0.08,
         });
       }
@@ -469,24 +493,32 @@ export class GameEngine {
   }
 
   private buildSceneryProps(): void {
-    // Escenario ambiental colorido alrededor de la pista (nubes y pilares flotantes instanciados)
+    const theme = this.opts.map.theme;
+    const dummy = new THREE.Object3D();
+
+    // Nubes / elementos atmosféricos flotantes
+    const cloudColor =
+      theme === 'volcano_lava'
+        ? '#7f1d1d'
+        : theme === 'neon_tunnel' || theme === 'cyber_grid' || theme === 'meteor_crater'
+        ? '#312e81'
+        : '#ffffff';
     const cloudGeo = new THREE.SphereGeometry(3.2, 10, 8);
     const cloudMat = new THREE.MeshStandardMaterial({
-      color: '#ffffff',
+      color: cloudColor,
       roughness: 0.9,
       metalness: 0.0,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.82,
     });
     this.disposables.push(cloudGeo, cloudMat);
 
     const cloudCount = 26;
     const clouds = new THREE.InstancedMesh(cloudGeo, cloudMat, cloudCount);
-    const dummy = new THREE.Object3D();
     for (let i = 0; i < cloudCount; i++) {
       const side = i % 2 === 0 ? 1 : -1;
       dummy.position.set(
-        side * (26 + (i % 5) * 9),
+        side * (28 + (i % 5) * 9),
         8 + (i % 4) * 5,
         15 - i * 6.5
       );
@@ -497,19 +529,34 @@ export class GameEngine {
     clouds.computeBoundingSphere();
     this.scene.add(clouds);
 
-    // Islas decorativas lejanas
-    const pillarGeo = new THREE.CylinderGeometry(3.5, 1.2, 14, 7);
+    // Columnas / picos / palmeras ambientales según temática del mapa
+    const isConeTheme = theme === 'mountain' || theme === 'ice_glacier' || theme === 'volcano_lava';
+    const pillarGeo = isConeTheme
+      ? new THREE.ConeGeometry(4.2, 18, 7)
+      : new THREE.CylinderGeometry(3.5, 1.4, 14, 7);
+    const pillarColor =
+      theme === 'ice_glacier'
+        ? '#bae6fd'
+        : theme === 'mountain'
+        ? '#166534'
+        : theme === 'volcano_lava'
+        ? '#450a0a'
+        : theme === 'ancient_ruins'
+        ? '#b45309'
+        : theme === 'neon_tunnel' || theme === 'cyber_grid'
+        ? '#0ea5e9'
+        : '#334155';
     const pillarMat = new THREE.MeshStandardMaterial({
-      color: '#334155',
-      roughness: 0.8,
-      metalness: 0.05,
+      color: pillarColor,
+      roughness: theme === 'ice_glacier' ? 0.25 : 0.75,
+      metalness: theme === 'cyber_grid' ? 0.45 : 0.05,
     });
     this.disposables.push(pillarGeo, pillarMat);
-    const pillars = new THREE.InstancedMesh(pillarGeo, pillarMat, 14);
-    for (let i = 0; i < 14; i++) {
+    const pillars = new THREE.InstancedMesh(pillarGeo, pillarMat, 16);
+    for (let i = 0; i < 16; i++) {
       const side = i % 2 === 0 ? -1 : 1;
-      dummy.position.set(side * (28 + (i % 3) * 8), -10, 10 - i * 11);
-      dummy.scale.set(1, 0.8 + (i % 3) * 0.4, 1);
+      dummy.position.set(side * (27 + (i % 3) * 8), -8, 12 - i * 10.5);
+      dummy.scale.set(1, 0.85 + (i % 3) * 0.35, 1);
       dummy.updateMatrix();
       pillars.setMatrixAt(i, dummy.matrix);
     }
@@ -532,23 +579,36 @@ export class GameEngine {
       radius: 0.44,
       grounded: false,
       groundSurface: 'normal',
+      nearLedge: false,
       coyoteTimer: 0,
       jumpBufferTimer: 0,
       doubleBoostUsed: false,
       slideTimer: 0,
       slideCooldown: 0,
       stumbleTimer: 0,
+      hitTimer: 0,
+      unbalancedTimer: 0,
+      getUpTimer: 0,
       eliminated: false,
       finished: false,
       finishTime: 0,
       checkpointIndex: 0,
       respawnPos: new THREE.Vector3(cx, cy + 1, cz),
       progress: 0,
+      aiTier: 'experto',
       aiSkill: 1,
       aiSpeedMult: 1,
+      aiJumpSkill: 1,
+      aiRecoverySkill: 1,
+      aiPersonality: 'oportunista',
       aiWaypointIdx: 0,
       aiLaneOffset: 0,
       aiReactionCooldown: 0,
+      aiStuckTimer: 0,
+      aiStuckCheckClock: 0,
+      aiLastCheckPos: new THREE.Vector3(cx, cy, cz),
+      aiRecoverTimer: 0,
+      aiRecoverDir: 1,
     };
     this.actors.push(human);
 
@@ -560,24 +620,21 @@ export class GameEngine {
 
     // 2. 12 Rivales controlados por Inteligencia Artificial
     const characters = COSMETIC_CATALOG.filter((c) => c.category === 'character');
-    const hats = COSMETIC_CATALOG.filter((c) => c.category === 'hat');
-    const glasses = COSMETIC_CATALOG.filter((c) => c.category === 'glasses');
-    const packs = COSMETIC_CATALOG.filter((c) => c.category === 'backpack');
-    const colors = COSMETIC_CATALOG.filter((c) => c.category === 'color');
     const cels = COSMETIC_CATALOG.filter((c) => c.category === 'celebration');
 
     const botNames = this.opts.botNamesPool?.length
       ? this.opts.botNamesPool.slice(0, 12)
       : BOT_NAMES.slice(0, 12);
 
+    const charOffset = Math.floor(Math.random() * characters.length);
+
     for (let i = 0; i < 12; i++) {
       const col = (i + 1) % 5;
       const row = Math.floor((i + 1) / 5);
-      const px = cx + (col - 2) * (sx / 4.2);
+      const px = cx + (col - 2) * (sx / 4.0);
       const pz = cz + (row - 1) * (sz / 2.2);
 
-      const skill = 0.56 + ((i * 37) % 40) / 100; // [0.56 .. 0.95]
-      const speedMult = 0.87 + ((i * 29) % 18) / 100; // [0.87 .. 1.04]
+      const profile = createBotProfile(i, this.settings.difficulty ?? 'normal');
 
       const bot: ActorPhysicsState = {
         id: `bot_${i}`,
@@ -589,33 +646,47 @@ export class GameEngine {
         radius: 0.44,
         grounded: false,
         groundSurface: 'normal',
+        nearLedge: false,
         coyoteTimer: 0,
         jumpBufferTimer: 0,
         doubleBoostUsed: false,
         slideTimer: 0,
         slideCooldown: 0,
         stumbleTimer: 0,
+        hitTimer: 0,
+        unbalancedTimer: 0,
+        getUpTimer: 0,
         eliminated: false,
         finished: false,
         finishTime: 0,
         checkpointIndex: 0,
         respawnPos: new THREE.Vector3(px, cy + 1, pz),
         progress: 0,
-        aiSkill: skill,
-        aiSpeedMult: speedMult,
+        aiTier: profile.tier,
+        aiSkill: profile.skill,
+        aiSpeedMult: profile.speedMult,
+        aiJumpSkill: profile.jumpSkill,
+        aiRecoverySkill: profile.recoverySkill,
+        aiPersonality: profile.personality,
         aiWaypointIdx: 0,
-        aiLaneOffset: ((i % 5) - 2) * 1.4,
-        aiReactionCooldown: Math.random() * 0.4,
+        aiLaneOffset: ((i % 5) - 2) * 1.5,
+        aiReactionCooldown: Math.random() * 0.35,
+        aiStuckTimer: 0,
+        aiStuckCheckClock: 0,
+        aiLastCheckPos: new THREE.Vector3(px, cy, pz),
+        aiRecoverTimer: 0,
+        aiRecoverDir: i % 2 === 0 ? 1 : -1,
       };
       this.actors.push(bot);
 
+      const chosenChar = characters[(charOffset + i * 3) % characters.length];
       const botLoadout: CharacterLoadout = {
-        characterId: characters[(i * 3 + 2) % characters.length].id,
-        colorId: colors[(i * 2 + 1) % colors.length].id,
+        characterId: chosenChar.id,
+        colorId: 'col_original',
         suitId: null,
-        hatId: i % 2 === 0 ? hats[i % hats.length].id : null,
-        glassesId: i % 3 === 0 ? glasses[i % glasses.length].id : null,
-        backpackId: i % 4 === 0 ? packs[i % packs.length].id : null,
+        hatId: null,
+        glassesId: null,
+        backpackId: null,
         celebrationId: cels[i % cels.length].id,
       };
 
@@ -783,17 +854,31 @@ export class GameEngine {
         dt
       );
 
-      if (humanEvents.jumped) soundEngine.playJump();
-      if (humanEvents.bounced) soundEngine.playBounce();
-      if (humanEvents.slid) soundEngine.playSlide();
-      if (humanEvents.hit) soundEngine.playHit();
+      if (humanEvents.jumped) {
+        soundEngine.playJump();
+        this.particles.emitJump(human.pos, '#ffffff');
+      }
+      if (humanEvents.bounced) {
+        soundEngine.playBounce();
+        this.particles.emitJump(human.pos, '#facc15');
+      }
+      if (humanEvents.slid) {
+        soundEngine.playSlide();
+        this.particles.emitSlide(human.pos);
+      }
+      if (humanEvents.hit) {
+        soundEngine.playHit();
+        this.particles.emitHit(human.pos);
+      }
       if (humanEvents.checkpoint) {
         soundEngine.playCheckpoint();
+        this.particles.emitConfetti(human.pos);
         this.bannerText = '¡PUNTO DE CONTROL!';
         this.bannerTimer = 1.2;
       }
       if (humanEvents.eliminated) {
         soundEngine.playElimination();
+        this.particles.emitHit(human.pos);
         this.eliminationOrder.push(human.id);
         this.bannerText = '¡ELIMINADO!';
         this.bannerTimer = 2.0;
@@ -801,15 +886,24 @@ export class GameEngine {
       if (human.finished && !this.finishOrder.includes(human.id)) {
         this.finishOrder.push(human.id);
         soundEngine.playVictory();
+        this.particles.emitConfetti(human.pos);
         this.bannerText = `¡CLASIFICADO #${this.finishOrder.length}!`;
         this.bannerTimer = 2.4;
+      }
+
+      // Polvo de pisadas al correr
+      this.dustAccum += dt;
+      if (human.grounded && Math.hypot(human.vel.x, human.vel.z) > 5.2 && this.dustAccum > 0.14) {
+        this.dustAccum = 0;
+        this.particles.emitDust(human.pos);
       }
 
       // Actualizar los 12 bots de IA
       for (let i = 1; i < this.actors.length; i++) {
         const bot = this.actors[i];
-        const botCmd = computeBotInput(bot, this.physics, dt);
+        const botCmd = computeBotInput(bot, this.physics, this.actors, dt);
         const ev = this.physics.stepActor(bot, botCmd, dt);
+        if (ev.hit) this.particles.emitHit(bot.pos);
         if (ev.eliminated && !this.eliminationOrder.includes(bot.id)) {
           this.eliminationOrder.push(bot.id);
         }
@@ -832,6 +926,7 @@ export class GameEngine {
       }
     }
 
+    this.particles.update(dt);
     this.syncMeshes(dt);
     const human = this.actors[0];
     const speedRatio = Math.hypot(human.vel.x, human.vel.z) / 9.4;
@@ -967,7 +1062,7 @@ export class GameEngine {
       }
     }
 
-    // Sincronizar personajes y animaciones
+    // Sincronizar personajes y sus 12 estados de animación esquelética
     for (const actor of this.actors) {
       const rig = this.rigs.get(actor.id);
       if (!rig) continue;
@@ -982,16 +1077,26 @@ export class GameEngine {
       const speedRatio = speed / 9.4;
 
       let anim: CharacterAnimState = 'idle';
-      if (actor.finished || (this.phase === 'finished' && !actor.eliminated && actor.isHuman)) {
+      if (actor.finished) {
         anim = 'celebrate';
+      } else if (this.phase === 'finished') {
+        anim = !actor.eliminated && actor.isHuman ? 'celebrate' : 'lose';
+      } else if (actor.hitTimer > 0) {
+        anim = 'hit';
       } else if (actor.stumbleTimer > 0) {
         anim = 'stumble';
+      } else if (actor.getUpTimer > 0) {
+        anim = 'get_up';
       } else if (actor.slideTimer > 0) {
         anim = 'slide';
       } else if (!actor.grounded) {
-        anim = actor.vel.y < -8 ? 'fall' : 'jump';
-      } else if (speed > 0.7) {
+        anim = actor.vel.y < -7.5 ? 'fall' : 'jump';
+      } else if (actor.unbalancedTimer > 0 && speed < 3.5) {
+        anim = 'unbalanced';
+      } else if (speed > 4.6) {
         anim = 'run';
+      } else if (speed > 0.45) {
+        anim = 'walk';
       }
 
       animateCharacterRig(rig, anim, this.physics.time, speedRatio, dt);
@@ -1075,6 +1180,7 @@ export class GameEngine {
 
     for (const rig of this.rigs.values()) rig.dispose();
     this.rigs.clear();
+    this.particles.dispose();
     for (const d of this.disposables) d.dispose();
     this.disposables = [];
 

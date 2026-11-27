@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MapConfig, ObstacleDef, PlatformDef, SurfaceType } from '../types';
+import { BotTier, MapConfig, ObstacleDef, PlatformDef, SurfaceType } from '../types';
 
 export interface RuntimePlatform {
   def: PlatformDef;
@@ -26,6 +26,8 @@ export interface RuntimeObstacle {
   secondaryMesh?: THREE.Object3D;
 }
 
+export type BotPersonality = 'agresivo' | 'calculador' | 'prudente' | 'oportunista';
+
 export interface ActorPhysicsState {
   id: string;
   name: string;
@@ -36,28 +38,41 @@ export interface ActorPhysicsState {
   radius: number;
   grounded: boolean;
   groundSurface: SurfaceType;
+  nearLedge: boolean;
   coyoteTimer: number;
   jumpBufferTimer: number;
   doubleBoostUsed: boolean;
   slideTimer: number;
   slideCooldown: number;
   stumbleTimer: number;
+  hitTimer: number;
+  unbalancedTimer: number;
+  getUpTimer: number;
   eliminated: boolean;
   finished: boolean;
   finishTime: number;
   checkpointIndex: number;
   respawnPos: THREE.Vector3;
   progress: number;
-  // Estadisticas de IA
+  // Estadísticas y estado interno de IA
+  aiTier: BotTier;
   aiSkill: number;
   aiSpeedMult: number;
+  aiJumpSkill: number;
+  aiRecoverySkill: number;
+  aiPersonality: BotPersonality;
   aiWaypointIdx: number;
   aiLaneOffset: number;
   aiReactionCooldown: number;
+  aiStuckTimer: number;
+  aiStuckCheckClock: number;
+  aiLastCheckPos: THREE.Vector3;
+  aiRecoverTimer: number;
+  aiRecoverDir: number;
 }
 
 export interface ActorInputCommand {
-  moveX: number; // mundo o relativo a camara ya resuelto [-1, 1]
+  moveX: number; // mundo o relativo a cámara ya resuelto [-1, 1]
   moveZ: number;
   jumpPressed: boolean;
   slidePressed: boolean;
@@ -72,18 +87,18 @@ export interface PhysicsEvents {
   checkpoint: boolean;
 }
 
-// Vectores temporales pre-asignados para 0 GC en el bucle de fisica
+// Vectores temporales pre-asignados para 0 GC en el bucle de física
 const _localPos = new THREE.Vector3();
 const _segA = new THREE.Vector3();
 const _segB = new THREE.Vector3();
 const _closest = new THREE.Vector3();
 const _push = new THREE.Vector3();
 
-const GRAVITY = -30.0;
-const BASE_RUN_SPEED = 9.4;
-const JUMP_SPEED = 11.8;
-const DOUBLE_BOOST_SPEED = 10.6;
-const SLIDE_IMPULSE = 13.8;
+export const GRAVITY = -30.0;
+export const BASE_RUN_SPEED = 9.4;
+export const JUMP_SPEED = 11.8;
+export const DOUBLE_BOOST_SPEED = 10.6;
+export const SLIDE_IMPULSE = 13.8;
 
 export class PhysicsWorld {
   public map: MapConfig;
@@ -138,25 +153,31 @@ export class PhysicsWorld {
         p.rotY += p.def.rotateYSpeed * dt;
       }
 
-      // Plataformas por fases (ej. Supervivencia Plataformas Desaparecidas)
       if (p.def.phaseGroup) {
-        const cycle = (this.time % 6.0);
+        const cycle = this.time % 9.0;
         if (p.def.phaseGroup === 1) {
-          p.active = cycle < 3.4 || cycle > 5.4;
-          p.warning = cycle >= 2.4 && cycle < 3.4;
+          p.active = cycle < 3.6 || cycle >= 5.2;
+          p.warning = cycle >= 2.4 && cycle < 3.6;
+        } else if (p.def.phaseGroup === 2) {
+          p.active = cycle < 6.4 || cycle >= 8.0;
+          p.warning = cycle >= 5.2 && cycle < 6.4;
         } else {
-          p.active = cycle >= 2.4;
-          p.warning = cycle >= 5.0;
+          p.active = cycle >= 1.2 && cycle < 8.8;
+          p.warning = (cycle >= 7.6 && cycle < 8.8) || cycle < 0.8;
+          if (this.time < 2.2) {
+            p.active = true;
+            p.warning = false;
+          }
         }
       } else if (p.def.disappearing) {
         if (p.active && p.steppedTimer >= 0) {
           p.steppedTimer += dt;
-          p.warning = p.steppedTimer > (p.def.disappearDelay ?? 0.55) * 0.45;
-          if (p.steppedTimer >= (p.def.disappearDelay ?? 0.55)) {
+          p.warning = p.steppedTimer > (p.def.disappearDelay ?? 0.65) * 0.45;
+          if (p.steppedTimer >= (p.def.disappearDelay ?? 0.65)) {
             p.active = false;
             p.warning = false;
             p.steppedTimer = -1;
-            p.respawnTimer = p.def.respawnDelay ?? 3.2;
+            p.respawnTimer = p.def.respawnDelay ?? 3.0;
           }
         } else if (!p.active) {
           p.respawnTimer -= dt;
@@ -181,17 +202,16 @@ export class PhysicsWorld {
         const offset = Math.sin(t) * range;
         o.pos.set(
           d.x + (d.axis === 'x' ? offset : 0),
-          d.y + (d.axis === 'z' ? -Math.sin(t) * 0.13 * range : 0),
+          d.y + (d.axis === 'z' ? -Math.sin(t) * 0.12 * range : 0),
           d.z + (d.axis === 'z' ? offset : 0)
         );
-        // Ajustar altura en rampas inclinadas
         for (const p of this.platforms) {
           if (p.def.tiltX) {
             const halfW = p.def.w * 0.5;
             const halfD = p.def.d * 0.5;
             if (Math.abs(o.pos.x - p.pos.x) <= halfW && Math.abs(o.pos.z - p.pos.z) <= halfD) {
               const dz = o.pos.z - p.pos.z;
-              const surfaceY = p.pos.y + p.def.h * 0.5 - dz * Math.tan(p.def.tiltX);
+              const surfaceY = p.pos.y + p.def.h * 0.5 * Math.cos(p.def.tiltX) - dz * Math.sin(p.def.tiltX);
               o.pos.y = surfaceY + (d.radius ?? 1.4);
             }
           }
@@ -216,6 +236,50 @@ export class PhysicsWorld {
     }
   }
 
+  /**
+   * Consulta si existe una plataforma activa bajo (x, z) cerca de la altura refY.
+   * Útil para que la IA evalúe huecos, bordes y plataformas en movimiento.
+   */
+  public probeFloor(
+    x: number,
+    refY: number,
+    z: number,
+    toleranceY = 3.2,
+    avoidWarning = false
+  ): { platform: RuntimePlatform; surfaceY: number } | null {
+    for (const p of this.platforms) {
+      if (!p.active) continue;
+      if (avoidWarning && p.warning) continue;
+      const d = p.def;
+      // Ignorar muros laterales altos sin área caminable
+      if (d.h > 2.5 && d.w <= 2.0) continue;
+
+      let lx = x - p.pos.x;
+      let lz = z - p.pos.z;
+      if (p.rotY !== 0) {
+        const c = Math.cos(-p.rotY);
+        const s = Math.sin(-p.rotY);
+        const nx = lx * c - lz * s;
+        const nz = lx * s + lz * c;
+        lx = nx;
+        lz = nz;
+      }
+
+      const halfW = d.w * 0.5;
+      const halfD = d.d * 0.5;
+      if (Math.abs(lx) <= halfW && Math.abs(lz) <= halfD) {
+        let surfaceY = p.pos.y + d.h * 0.5;
+        if (d.tiltX) {
+          surfaceY = p.pos.y + d.h * 0.5 * Math.cos(d.tiltX) - lz * Math.sin(d.tiltX);
+        }
+        if (Math.abs(refY - surfaceY) <= toleranceY) {
+          return { platform: p, surfaceY };
+        }
+      }
+    }
+    return null;
+  }
+
   public stepActor(actor: ActorPhysicsState, cmd: ActorInputCommand, dt: number): PhysicsEvents {
     const events: PhysicsEvents = {
       jumped: false,
@@ -234,13 +298,23 @@ export class PhysicsWorld {
     if (actor.coyoteTimer > 0) actor.coyoteTimer -= dt;
     if (actor.jumpBufferTimer > 0) actor.jumpBufferTimer -= dt;
     if (actor.slideCooldown > 0) actor.slideCooldown -= dt;
-    if (actor.stumbleTimer > 0) actor.stumbleTimer -= dt;
+    if (actor.hitTimer > 0) actor.hitTimer -= dt;
+    if (actor.unbalancedTimer > 0) actor.unbalancedTimer -= dt;
+    if (actor.getUpTimer > 0) actor.getUpTimer -= dt;
+
+    const wasStumbling = actor.stumbleTimer > 0;
+    if (actor.stumbleTimer > 0) {
+      actor.stumbleTimer -= dt;
+      if (actor.stumbleTimer <= 0 && wasStumbling && actor.grounded) {
+        actor.getUpTimer = 0.28;
+      }
+    }
 
     if (cmd.jumpPressed) {
       actor.jumpBufferTimer = 0.14;
     }
 
-    // Movimiento horizontal (si no esta aturdido ni deslizandose)
+    // Movimiento horizontal
     const canControl = actor.stumbleTimer <= 0;
     const isSliding = actor.slideTimer > 0;
     if (isSliding) {
@@ -250,14 +324,15 @@ export class PhysicsWorld {
     const inputLen = Math.hypot(cmd.moveX, cmd.moveZ);
     const nx = inputLen > 0.01 ? cmd.moveX / Math.max(1, inputLen) : 0;
     const nz = inputLen > 0.01 ? cmd.moveZ / Math.max(1, inputLen) : 0;
+    const speedInputFactor = Math.min(1, inputLen);
 
     if (canControl && !isSliding) {
-      const maxSpeed = BASE_RUN_SPEED * (actor.isHuman ? 1.0 : actor.aiSpeedMult);
+      const maxSpeed = BASE_RUN_SPEED * (actor.isHuman ? 1.0 : actor.aiSpeedMult) * speedInputFactor;
       const isIce = actor.groundSurface === 'ice';
       const isWater = actor.groundSurface === 'water';
       const accel = actor.grounded ? (isIce ? 14 : 48) : 22;
-      const targetVx = nx * maxSpeed * (isWater ? 0.78 : 1);
-      const targetVz = nz * maxSpeed * (isWater ? 0.78 : 1);
+      const targetVx = nx * maxSpeed * (isWater ? 0.8 : 1);
+      const targetVz = nz * maxSpeed * (isWater ? 0.8 : 1);
 
       actor.vel.x = THREE.MathUtils.lerp(actor.vel.x, targetVx, 1 - Math.exp(-accel * dt));
       actor.vel.z = THREE.MathUtils.lerp(actor.vel.z, targetVz, 1 - Math.exp(-accel * dt));
@@ -319,6 +394,7 @@ export class PhysicsWorld {
     const prevGrounded = actor.grounded;
     actor.grounded = false;
     actor.groundSurface = 'normal';
+    actor.nearLedge = false;
 
     for (const p of this.platforms) {
       if (!p.active) continue;
@@ -327,7 +403,6 @@ export class PhysicsWorld {
       const halfH = d.h * 0.5;
       const halfD = d.d * 0.5;
 
-      // Transformar posición del actor al espacio local de la plataforma
       _localPos.copy(actor.pos).sub(p.pos);
       if (p.rotY !== 0) {
         const c = Math.cos(-p.rotY);
@@ -347,19 +422,14 @@ export class PhysicsWorld {
       }
 
       const margin = actor.radius * 0.72;
-      if (
-        Math.abs(_localPos.x) <= halfW + margin &&
-        Math.abs(_localPos.z) <= halfD + margin
-      ) {
+      if (Math.abs(_localPos.x) <= halfW + margin && Math.abs(_localPos.z) <= halfD + margin) {
         const topY = halfH;
-        // Aterrizaje por encima
-        if (_localPos.y <= topY + 0.16 && _localPos.y >= topY - 1.1 && actor.vel.y <= 1.2) {
+        if (_localPos.y <= topY + 0.18 && _localPos.y >= topY - 1.15 && actor.vel.y <= 1.5) {
           _localPos.y = topY;
 
-          // Volver al espacio mundo para fijar actor.pos.y exacto
           let worldY = p.pos.y + topY;
           if (d.tiltX) {
-            worldY = p.pos.y + topY * Math.cos(d.tiltX) - _localPos.z * Math.sin(-d.tiltX);
+            worldY = p.pos.y + topY * Math.cos(d.tiltX) - _localPos.z * Math.sin(d.tiltX);
           }
           actor.pos.y = worldY;
           actor.vel.y = 0;
@@ -368,10 +438,18 @@ export class PhysicsWorld {
           actor.doubleBoostUsed = false;
           actor.groundSurface = d.surface ?? 'normal';
 
-          // Heredar desplazamiento de plataforma móvil
+          // Detectar desequilibrio en borde o sobre hielo con velocidad lateral
+          const edgeDistX = halfW - Math.abs(_localPos.x);
+          const edgeDistZ = halfD - Math.abs(_localPos.z);
+          if (Math.min(edgeDistX, edgeDistZ) < 0.28) {
+            actor.nearLedge = true;
+            if (actor.unbalancedTimer <= 0 && Math.hypot(actor.vel.x, actor.vel.z) < 3.5) {
+              actor.unbalancedTimer = 0.12;
+            }
+          }
+
           actor.pos.add(p.deltaPos);
 
-          // Heredar giro en discos giratorios
           if (p.rotY !== p.prevRotY) {
             const dRot = p.rotY - p.prevRotY;
             const rx = actor.pos.x - p.pos.x;
@@ -383,7 +461,6 @@ export class PhysicsWorld {
             actor.yaw += dRot;
           }
 
-          // Superficie especial: cama elastica / rebote
           if (d.surface === 'bounce') {
             actor.vel.y = d.bounceVelocity ?? 15;
             actor.grounded = false;
@@ -391,25 +468,22 @@ export class PhysicsWorld {
             events.bounced = true;
           }
 
-          // Cinta transportadora
           if (d.surface === 'conveyor' && d.conveyorSpeed) {
             actor.pos.x += d.conveyorSpeed[0] * dt;
             actor.pos.z += d.conveyorSpeed[2] * dt;
           }
 
-          // Baldosa que desaparece
           if (d.disappearing && !d.phaseGroup && p.steppedTimer < 0) {
             p.steppedTimer = 0;
           }
 
-          // Checkpoint
           if (d.checkpointIndex && d.checkpointIndex > actor.checkpointIndex) {
             actor.checkpointIndex = d.checkpointIndex;
-            actor.respawnPos.set(p.pos.x, worldY + 1.2, p.pos.z);
+            const safeZ = p.pos.z + Math.min(6.5, d.d * 0.36);
+            actor.respawnPos.set(p.pos.x, worldY + 1.2, safeZ);
             events.checkpoint = true;
           }
 
-          // Meta
           if (d.isGoal && this.map.category === 'race') {
             actor.finished = true;
             actor.finishTime = this.time;
@@ -421,7 +495,6 @@ export class PhysicsWorld {
           !d.tiltX &&
           p.rotY === 0
         ) {
-          // Empuje lateral contra paredes o bloques altos (ej. túneles)
           const dx = Math.abs(_localPos.x) - halfW;
           const dz = Math.abs(_localPos.z) - halfD;
           if (dx > dz) {
@@ -435,9 +508,9 @@ export class PhysicsWorld {
       }
     }
 
-    // Suavizado ligero al caer
+    // Impacto fuerte contra el suelo -> tropiezo breve + levantarse
     if (!prevGrounded && actor.grounded && actor.vel.y < -20) {
-      actor.stumbleTimer = 0.2;
+      actor.stumbleTimer = 0.24;
     }
 
     // Colisión con obstáculos dinámicos
@@ -532,10 +605,10 @@ export class PhysicsWorld {
         actor.eliminated = true;
         events.eliminated = true;
       } else {
-        // En carreras, reaparecer en el último punto de control
         actor.pos.copy(actor.respawnPos);
         actor.vel.set(0, 0, 0);
-        actor.stumbleTimer = 0.25;
+        actor.stumbleTimer = 0.26;
+        actor.getUpTimer = 0.24;
         events.hit = true;
       }
     }
@@ -578,13 +651,15 @@ export class PhysicsWorld {
           b.pos.x += nx * overlap;
           b.pos.z += nz * overlap;
 
-          // Empuje si alguien embiste deslizandose
-          const aSliding = a.slideTimer > 0 ? 7.5 : 2.2;
-          const bSliding = b.slideTimer > 0 ? 7.5 : 2.2;
+          const aSliding = a.slideTimer > 0 ? 7.8 : 1.6;
+          const bSliding = b.slideTimer > 0 ? 7.8 : 1.6;
           a.vel.x -= nx * bSliding;
           a.vel.z -= nz * bSliding;
           b.vel.x += nx * aSliding;
           b.vel.z += nz * aSliding;
+
+          if (a.slideTimer > 0) b.hitTimer = Math.max(b.hitTimer, 0.22);
+          if (b.slideTimer > 0) a.hitTimer = Math.max(a.hitTimer, 0.22);
         }
       }
     }
@@ -596,7 +671,6 @@ export class PhysicsWorld {
     b: THREE.Vector3,
     radius: number
   ): boolean {
-    // Chequeo vertical primero
     if (actor.pos.y > a.y + radius + 0.25 || actor.pos.y + 1.35 < a.y - radius) {
       return false;
     }
@@ -633,6 +707,7 @@ export class PhysicsWorld {
     actor.vel.y = Math.max(actor.vel.y, upForce);
     actor.grounded = false;
     actor.slideTimer = 0;
-    actor.stumbleTimer = 0.45;
+    actor.hitTimer = 0.28;
+    actor.stumbleTimer = 0.42;
   }
 }

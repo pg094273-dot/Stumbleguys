@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ArrowLeft, Trash2, Volume2, VolumeX } from 'lucide-react';
-import { ControlMode, QualityLevel } from '../game/types';
+import { ControlMode, DifficultyLevel, QualityLevel } from '../game/types';
 import { useGamepadNavigation } from '../hooks/useGamepadNavigation';
 import { useGameStore } from '../store/useGameStore';
 
@@ -57,6 +57,37 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
               >
                 Guardar
               </button>
+            </div>
+          </div>
+
+          {/* Dificultad IA */}
+          <div className="rounded-2xl bg-slate-900 border border-slate-800 p-5">
+            <div className="text-sm font-bold text-white mb-1">Dificultad de los 12 Rivales (IA)</div>
+            <p className="text-xs text-slate-400 mb-3">
+              Ajusta la capacidad de predicción, cálculo de saltos, evasión de obstáculos y recuperación de los oponentes.
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              {(
+                [
+                  ['facil', 'Fácil'],
+                  ['normal', 'Normal'],
+                  ['dificil', 'Difícil'],
+                ] as Array<[DifficultyLevel, string]>
+              ).map(([d, label]) => (
+                <button
+                  key={d}
+                  type="button"
+                  data-focusable="true"
+                  onClick={() => updateSettings({ difficulty: d })}
+                  className={`rounded-xl py-2.5 px-3 text-xs font-bold border transition cursor-pointer ${
+                    saveData.settings.difficulty === d
+                      ? 'bg-amber-400 text-slate-950 border-amber-300'
+                      : 'bg-slate-950 border-slate-800 text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
           </div>
 

@@ -17,7 +17,7 @@ interface CustomizeScreenProps {
 }
 
 const CATEGORIES: Array<{ id: CosmeticCategory; label: string }> = [
-  { id: 'character', label: 'Personajes (30)' },
+  { id: 'character', label: 'Personajes (20)' },
   { id: 'color', label: 'Colores' },
   { id: 'suit', label: 'Disfraces' },
   { id: 'hat', label: 'Sombreros' },
@@ -125,10 +125,11 @@ export const CustomizeScreen: React.FC<CustomizeScreenProps> = ({
           <CharacterPreviewCanvas
             loadout={saveData.loadout}
             celebrating={celebrating}
-            className="flex-1 min-h-[220px]"
+            showAnimationBar={true}
+            className="flex-1 min-h-[240px]"
           />
-          <div className="px-4 py-3 text-center text-xs text-slate-400 border-t border-slate-800/80">
-            Arrastra para girar tu personaje 360°
+          <div className="px-4 py-2.5 text-center text-xs text-slate-400 border-t border-slate-800/80">
+            Arrastra para girar 360° · Usa zoom y selector de animaciones
           </div>
         </div>
 

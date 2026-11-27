@@ -86,7 +86,8 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({ onBack }) => {
           <CharacterPreviewCanvas
             loadout={previewLoadout}
             celebrating={previewItem?.category === 'celebration'}
-            className="flex-1 min-h-[220px]"
+            showAnimationBar={true}
+            className="flex-1 min-h-[240px]"
           />
           <div className="p-4 border-t border-slate-800 bg-slate-900/70">
             {previewItem ? (
@@ -129,7 +130,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({ onBack }) => {
               </div>
             ) : (
               <div className="text-xs text-slate-400 text-center">
-                Selecciona cualquier artículo para probarlo en 3D antes de comprar.
+                Selecciona cualquier artículo para probarlo en 3D (rotación 360°, zoom y animaciones) antes de comprar.
               </div>
             )}
           </div>

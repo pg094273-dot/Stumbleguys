@@ -12,7 +12,7 @@ import {
   Users,
 } from 'lucide-react';
 import { COSMETIC_MAP } from '../game/characters/characterCatalog';
-import { ScreenRoute } from '../game/types';
+import { DifficultyLevel, ScreenRoute } from '../game/types';
 import { useGamepadNavigation } from '../hooks/useGamepadNavigation';
 import { useGameStore } from '../store/useGameStore';
 import { CharacterPreviewCanvas } from './CharacterPreviewCanvas';
@@ -24,12 +24,18 @@ interface MainMenuProps {
   onNavigate: (route: ScreenRoute) => void;
 }
 
+const DIFFICULTIES: Array<{ id: DifficultyLevel; label: string }> = [
+  { id: 'facil', label: 'Fácil' },
+  { id: 'normal', label: 'Normal' },
+  { id: 'dificil', label: 'Difícil' },
+];
+
 export const MainMenu: React.FC<MainMenuProps> = ({
   onPlayQuick,
   onStartTournament,
   onNavigate,
 }) => {
-  const { saveData } = useGameStore();
+  const { saveData, updateSettings } = useGameStore();
   useGamepadNavigation(true);
 
   const totalMatches = saveData.racesPlayed + saveData.survivalPlayed;
@@ -76,8 +82,32 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                 Carreras y Supervivencia 3D Sin Conexión
               </h1>
               <p className="text-sm text-slate-300 mt-2">
-                Compite contra 12 rivales de IA en 18 circuitos y arenas dinámicas.
+                Compite contra 12 rivales de IA inteligente en 18 circuitos y arenas dinámicas.
               </p>
+            </div>
+
+            {/* Selector de dificultad de la IA */}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-900/75 border border-white/10 px-4 py-2.5">
+              <span className="text-xs font-extrabold text-slate-300 uppercase tracking-wider">
+                Dificultad IA
+              </span>
+              <div className="flex items-center gap-1.5">
+                {DIFFICULTIES.map((d) => (
+                  <button
+                    key={d.id}
+                    type="button"
+                    data-focusable="true"
+                    onClick={() => updateSettings({ difficulty: d.id })}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer ${
+                      saveData.settings.difficulty === d.id
+                        ? 'bg-amber-400 text-slate-950'
+                        : 'bg-slate-800 text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    {d.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             {/* Botones principales de acción */}
@@ -113,7 +143,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
               {[
                 { route: 'maps' as ScreenRoute, label: 'Selección de Mapas', sub: '18 niveles 3D', icon: MapIcon },
-                { route: 'characters' as ScreenRoute, label: 'Personajes', sub: '30 originales', icon: Users },
+                { route: 'characters' as ScreenRoute, label: 'Personajes', sub: '20 modelos 3D', icon: Users },
                 { route: 'customize' as ScreenRoute, label: 'Personalizar', sub: 'Editor 3D', icon: Palette },
                 { route: 'shop' as ScreenRoute, label: 'Tienda', sub: 'Rush Coins', icon: ShoppingBag },
                 { route: 'inventory' as ScreenRoute, label: 'Inventario', sub: `${saveData.ownedIds.length} objetos`, icon: Package },
@@ -142,10 +172,14 @@ export const MainMenu: React.FC<MainMenuProps> = ({
 
         {/* Columna derecha: Personaje del jugador en 3D */}
         <section className="lg:col-span-5 relative flex flex-col items-center justify-center bg-slate-900/35 border-t lg:border-t-0 lg:border-l border-white/10 min-h-[240px]">
-          <CharacterPreviewCanvas loadout={saveData.loadout} className="w-full h-full min-h-[240px]" />
-          <div className="pointer-events-none absolute bottom-4 inset-x-4 flex items-center justify-center">
-            <div className="rounded-xl bg-slate-950/75 border border-white/10 px-4 py-1.5 text-xs font-bold text-slate-200">
-              {activeChar?.name ?? 'Corredor'} · Arrastra para rotar
+          <CharacterPreviewCanvas
+            loadout={saveData.loadout}
+            showAnimationBar={true}
+            className="w-full h-full min-h-[240px]"
+          />
+          <div className="pointer-events-none absolute top-3 left-3 flex items-center">
+            <div className="rounded-xl bg-slate-950/85 border border-white/10 px-3.5 py-1.5 text-xs font-bold text-slate-200">
+              {activeChar?.name ?? 'Corredor'} · Arrastra 360°
             </div>
           </div>
         </section>

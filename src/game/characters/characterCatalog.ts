@@ -24,51 +24,310 @@ export const RARITY_PRICE: Record<Rarity, number> = {
   legendario: 2000,
 };
 
-const CHARACTER_DATA: Array<{
+export type CharacterArchetype =
+  | 'futbolista'
+  | 'portero'
+  | 'cocinero'
+  | 'perro'
+  | 'gato'
+  | 'astronauta'
+  | 'pirata'
+  | 'dinosaurio'
+  | 'robot'
+  | 'ninja'
+  | 'vikingo'
+  | 'bombero'
+  | 'policia'
+  | 'superheroe'
+  | 'explorador'
+  | 'tiburon'
+  | 'alien'
+  | 'mago'
+  | 'caballero'
+  | 'piloto';
+
+interface CharacterSpec {
   id: string;
   name: string;
+  archetype: CharacterArchetype;
   rarity: Rarity;
   primary: string;
   secondary: string;
   accent: string;
-  variantKey: string;
+  skin: string;
   desc: string;
   free?: boolean;
-}> = [
-  { id: 'char_bobo', name: 'Bobo Runner', rarity: 'comun', primary: '#3b82f6', secondary: '#ffffff', accent: '#fbbf24', variantKey: 'bean_classic', desc: 'Corredor entusiasta siempre listo para saltar.', free: true },
-  { id: 'char_pipa', name: 'Pipa Volt', rarity: 'comun', primary: '#ec4899', secondary: '#fdf2f8', accent: '#22d3ee', variantKey: 'bean_sport', desc: 'Ágil, alegre y veloz en cada curva.', free: true },
-  { id: 'char_tito', name: 'Tito Bloque', rarity: 'comun', primary: '#10b981', secondary: '#ecfdf5', accent: '#f59e0b', variantKey: 'bean_square', desc: 'Equilibrio firme frente a los martillos.', free: true },
-  { id: 'char_lula', name: 'Lula Brisa', rarity: 'comun', primary: '#06b6d4', secondary: '#ffffff', accent: '#f43f5e', variantKey: 'bean_aerodynamic', desc: 'Especialista en toboganes y rampas.' },
-  { id: 'char_milo', name: 'Milo Naranja', rarity: 'comun', primary: '#f97316', secondary: '#fff7ed', accent: '#1e293b', variantKey: 'bean_classic', desc: 'Energía cítrica para carreras largas.' },
-  { id: 'char_nina', name: 'Nina Coral', rarity: 'comun', primary: '#fb7185', secondary: '#ffffff', accent: '#fde047', variantKey: 'bean_sport', desc: 'Nunca pierde el ritmo en puentes móviles.' },
-  { id: 'char_paco', name: 'Paco Oliva', rarity: 'comun', primary: '#84cc16', secondary: '#f7fee7', accent: '#0f172a', variantKey: 'bean_chunky', desc: 'Resistente a empujones laterales.' },
-  { id: 'char_sara', name: 'Sara Cielo', rarity: 'comun', primary: '#38bdf8', secondary: '#f0f9ff', accent: '#fb923c', variantKey: 'bean_aerodynamic', desc: 'Ligera como una nube en saltos altos.' },
-  { id: 'char_hugo', name: 'Hugo Menta', rarity: 'poco_comun', primary: '#14b8a6', secondary: '#ccfbf1', accent: '#f43f5e', variantKey: 'bean_sport', desc: 'Fresco bajo presión en la lava.' },
-  { id: 'char_kiko', name: 'Kiko Rayo', rarity: 'poco_comun', primary: '#eab308', secondary: '#fefce8', accent: '#2563eb', variantKey: 'bean_visor', desc: 'Reflejos rápidos ante bolas gigantes.' },
-  { id: 'char_vera', name: 'Vera Rubí', rarity: 'poco_comun', primary: '#e11d48', secondary: '#ffe4e6', accent: '#fcd34d', variantKey: 'bean_horns', desc: 'Audaz y competitiva desde la salida.' },
-  { id: 'char_dani', name: 'Dani Glaciar', rarity: 'poco_comun', primary: '#60a5fa', secondary: '#eff6ff', accent: '#e2e8f0', variantKey: 'bean_chunky', desc: 'Domina los tramos de hielo resbaladizo.' },
-  { id: 'char_leo', name: 'Leo Jungla', rarity: 'poco_comun', primary: '#22c55e', secondary: '#dcfce7', accent: '#a16207', variantKey: 'bean_ears', desc: 'Explorador incansable de islas flotantes.' },
-  { id: 'char_mia', name: 'Mía Estrella', rarity: 'poco_comun', primary: '#a855f7', secondary: '#faf5ff', accent: '#fde047', variantKey: 'bean_antennae', desc: 'Salta con precisión milimétrica.' },
-  { id: 'char_otto', name: 'Otto Acero', rarity: 'raro', primary: '#64748b', secondary: '#e2e8f0', accent: '#38bdf8', variantKey: 'bean_robot', desc: 'Chasis reforzado para arenas extremas.' },
-  { id: 'char_zoe', name: 'Zoe Neón', rarity: 'raro', primary: '#0ea5e9', secondary: '#0f172a', accent: '#22d3ee', variantKey: 'bean_visor', desc: 'Brilla en los túneles más oscuros.' },
-  { id: 'char_max', name: 'Max Turbo', rarity: 'raro', primary: '#ef4444', secondary: '#1e293b', accent: '#facc15', variantKey: 'bean_aerodynamic', desc: 'Velocidad punta en cada recta.' },
-  { id: 'char_sol', name: 'Sol Dorado', rarity: 'raro', primary: '#f59e0b', secondary: '#fef3c7', accent: '#7c2d12', variantKey: 'bean_horns', desc: 'Radiante campeón de torneos.' },
-  { id: 'char_bruno', name: 'Bruno Yeti', rarity: 'raro', primary: '#cbd5e1', secondary: '#f8fafc', accent: '#0284c7', variantKey: 'bean_chunky', desc: 'Gigante simpático de la montaña.' },
-  { id: 'char_cloe', name: 'Cloe Gato', rarity: 'raro', primary: '#fb923c', secondary: '#fff7ed', accent: '#be123c', variantKey: 'bean_ears', desc: 'Siempre cae de pie tras un tropiezo.' },
-  { id: 'char_rex', name: 'Rex Magma', rarity: 'epico', primary: '#dc2626', secondary: '#450a0a', accent: '#fb923c', variantKey: 'bean_horns', desc: 'Forjado en el volcán de supervivencia.' },
-  { id: 'char_nova', name: 'Nova Cósmica', rarity: 'epico', primary: '#6366f1', secondary: '#1e1b4b', accent: '#38bdf8', variantKey: 'bean_antennae', desc: 'Viajera espacial de reflejos estelares.' },
-  { id: 'char_kael', name: 'Kael Ciber', rarity: 'epico', primary: '#0f172a', secondary: '#334155', accent: '#10b981', variantKey: 'bean_robot', desc: 'Calcula cada salto con precisión digital.' },
-  { id: 'char_duna', name: 'Duna Faraón', rarity: 'epico', primary: '#d97706', secondary: '#fef3c7', accent: '#0284c7', variantKey: 'bean_visor', desc: 'Elegancia ancestral en la pista.' },
-  { id: 'char_finn', name: 'Finn Corsario', rarity: 'epico', primary: '#0369a1', secondary: '#f1f5f9', accent: '#f59e0b', variantKey: 'bean_classic', desc: 'Navegante experto de plataformas acuáticas.' },
-  { id: 'char_vortex', name: 'Vortex Prisma', rarity: 'legendario', primary: '#7c3aed', secondary: '#f8fafc', accent: '#f59e0b', variantKey: 'bean_robot', desc: 'Aura legendaria que intimida a los rivales.' },
-  { id: 'char_kronos', name: 'Kronos Titán', rarity: 'legendario', primary: '#eab308', secondary: '#1e293b', accent: '#ef4444', variantKey: 'bean_horns', desc: 'Coloso dorado de los grandes torneos.' },
-  { id: 'char_aura', name: 'Aura Fénix', rarity: 'legendario', primary: '#f43f5e', secondary: '#fff1f2', accent: '#fbbf24', variantKey: 'bean_aerodynamic', desc: 'Renace tras cada caída con impulso.' },
-  { id: 'char_draco', name: 'Draco Esmeralda', rarity: 'legendario', primary: '#059669', secondary: '#064e3b', accent: '#fde047', variantKey: 'bean_horns', desc: 'Escamas esmeralda y espíritu indomable.' },
-  { id: 'char_omega', name: 'Omega Rush', rarity: 'legendario', primary: '#111827', secondary: '#f8fafc', accent: '#38bdf8', variantKey: 'bean_visor', desc: 'El emblema supremo de STUMBLE RUSH.' },
+}
+
+const CHARACTER_DATA: CharacterSpec[] = [
+  {
+    id: 'char_futbolista',
+    name: 'Futbolista',
+    archetype: 'futbolista',
+    rarity: 'comun',
+    primary: '#2563eb',
+    secondary: '#ffffff',
+    accent: '#fbbf24',
+    skin: '#f3c6a5',
+    desc: 'Camiseta dorsal #10, medias altas y botas con tacos de competición.',
+    free: true,
+  },
+  {
+    id: 'char_portero',
+    name: 'Portero',
+    archetype: 'portero',
+    rarity: 'comun',
+    primary: '#16a34a',
+    secondary: '#0f172a',
+    accent: '#fde047',
+    skin: '#eec09d',
+    desc: 'Guantes acolchados de parada, gorra visera y uniforme de guardameta.',
+    free: true,
+  },
+  {
+    id: 'char_cocinero',
+    name: 'Cocinero',
+    archetype: 'cocinero',
+    rarity: 'comun',
+    primary: '#f8fafc',
+    secondary: '#1e293b',
+    accent: '#ef4444',
+    skin: '#f5ccb0',
+    desc: 'Gorro toque alto, chaquetilla de doble botón, delantal y pañuelo rojo.',
+    free: true,
+  },
+  {
+    id: 'char_perro',
+    name: 'Perro',
+    archetype: 'perro',
+    rarity: 'comun',
+    primary: '#d97706',
+    secondary: '#fef3c7',
+    accent: '#ef4444',
+    skin: '#d97706',
+    desc: 'Hocico esculpido, orejas caídas, collar con chapa y cola animada.',
+    free: true,
+  },
+  {
+    id: 'char_explorador',
+    name: 'Explorador',
+    archetype: 'explorador',
+    rarity: 'comun',
+    primary: '#a16207',
+    secondary: '#fef3c7',
+    accent: '#15803d',
+    skin: '#e7b590',
+    desc: 'Salacot de aventura, chaleco multibolsillos, pañuelo y mochila de campo.',
+  },
+  {
+    id: 'char_gato',
+    name: 'Gato',
+    archetype: 'gato',
+    rarity: 'poco_comun',
+    primary: '#fb923c',
+    secondary: '#fff7ed',
+    accent: '#ec4899',
+    skin: '#fb923c',
+    desc: 'Orejas felinas puntiagudas, bigotes, cascabel dorado y cola curvada.',
+  },
+  {
+    id: 'char_pirata',
+    name: 'Pirata',
+    archetype: 'pirata',
+    rarity: 'poco_comun',
+    primary: '#991b1b',
+    secondary: '#1e293b',
+    accent: '#fbbf24',
+    skin: '#eab896',
+    desc: 'Sombrero tricornio, parche en el ojo, casaca bucanera y garfio plateado.',
+  },
+  {
+    id: 'char_bombero',
+    name: 'Bombero',
+    archetype: 'bombero',
+    rarity: 'poco_comun',
+    primary: '#dc2626',
+    secondary: '#facc15',
+    accent: '#cbd5e1',
+    skin: '#f0bfa0',
+    desc: 'Casco con visor protector, chaqueta reflectante y tanque de oxígeno.',
+  },
+  {
+    id: 'char_policia',
+    name: 'Policía',
+    archetype: 'policia',
+    rarity: 'poco_comun',
+    primary: '#1e3a8a',
+    secondary: '#0f172a',
+    accent: '#fbbf24',
+    skin: '#ecc1a0',
+    desc: 'Gorra oficial con insignia, camisa con corbata, placa y cinturón táctico.',
+  },
+  {
+    id: 'char_astronauta',
+    name: 'Astronauta',
+    archetype: 'astronauta',
+    rarity: 'raro',
+    primary: '#f1f5f9',
+    secondary: '#334155',
+    accent: '#38bdf8',
+    skin: '#f2c6a6',
+    desc: 'Traje espacial presurizado, casco con visor reflectante y mochila orbital.',
+  },
+  {
+    id: 'char_dinosaurio',
+    name: 'Dinosaurio',
+    archetype: 'dinosaurio',
+    rarity: 'raro',
+    primary: '#16a34a',
+    secondary: '#bef264',
+    accent: '#f59e0b',
+    skin: '#16a34a',
+    desc: 'Cresta dorsal con placas, mandíbula reptiliana, garras y cola robusta.',
+  },
+  {
+    id: 'char_robot',
+    name: 'Robot',
+    archetype: 'robot',
+    rarity: 'raro',
+    primary: '#64748b',
+    secondary: '#1e293b',
+    accent: '#22d3ee',
+    skin: '#94a3b8',
+    desc: 'Chasis articulado metálico, visor LED luminoso, antena y propulsores.',
+  },
+  {
+    id: 'char_vikingo',
+    name: 'Vikingo',
+    archetype: 'vikingo',
+    rarity: 'raro',
+    primary: '#78350f',
+    secondary: '#cbd5e1',
+    accent: '#f59e0b',
+    skin: '#f2c19c',
+    desc: 'Casco con grandes cuernos, capa de piel nórdica, barba trenzada y túnica.',
+  },
+  {
+    id: 'char_ninja',
+    name: 'Ninja',
+    archetype: 'ninja',
+    rarity: 'epico',
+    primary: '#0f172a',
+    secondary: '#334155',
+    accent: '#ef4444',
+    skin: '#f1c6a8',
+    desc: 'Capucha shinobi, cinta roja ondeante, armadura ligera y katana dorsal.',
+  },
+  {
+    id: 'char_superheroe',
+    name: 'Superhéroe',
+    archetype: 'superheroe',
+    rarity: 'epico',
+    primary: '#2563eb',
+    secondary: '#ef4444',
+    accent: '#fde047',
+    skin: '#f3c6a5',
+    desc: 'Antifaz heroico, emblema estelar en el pecho, cinturón dorado y capa.',
+  },
+  {
+    id: 'char_tiburon',
+    name: 'Tiburón',
+    archetype: 'tiburon',
+    rarity: 'epico',
+    primary: '#0284c7',
+    secondary: '#f8fafc',
+    accent: '#0f172a',
+    skin: '#38bdf8',
+    desc: 'Aleta dorsal y caudal, fauces con dientes, branquias y traje oceánico.',
+  },
+  {
+    id: 'char_alien',
+    name: 'Alienígena',
+    archetype: 'alien',
+    rarity: 'epico',
+    primary: '#84cc16',
+    secondary: '#312e81',
+    accent: '#22d3ee',
+    skin: '#a3e635',
+    desc: 'Cabeza extraterrestre con tres ojos, antenas brillantes y traje galáctico.',
+  },
+  {
+    id: 'char_mago',
+    name: 'Mago',
+    archetype: 'mago',
+    rarity: 'legendario',
+    primary: '#6d28d9',
+    secondary: '#1e1b4b',
+    accent: '#fbbf24',
+    skin: '#ecc2a3',
+    desc: 'Sombrero puntiagudo estrellado, túnica arcana, barba blanca y báculo rúnico.',
+  },
+  {
+    id: 'char_caballero',
+    name: 'Caballero Medieval',
+    archetype: 'caballero',
+    rarity: 'legendario',
+    primary: '#cbd5e1',
+    secondary: '#475569',
+    accent: '#dc2626',
+    skin: '#94a3b8',
+    desc: 'Yelmo emplumado con visera, hombreras blindadas, coraza y capa real.',
+  },
+  {
+    id: 'char_piloto',
+    name: 'Piloto de Carreras',
+    archetype: 'piloto',
+    rarity: 'legendario',
+    primary: '#dc2626',
+    secondary: '#ffffff',
+    accent: '#facc15',
+    skin: '#f3c6a5',
+    desc: 'Casco aerodinámico con visera ahumada, mono ignífugo con bandas y guantes.',
+  },
 ];
 
+// Mapa de compatibilidad con versiones anteriores guardadas en IndexedDB/localStorage
+export const LEGACY_CHARACTER_ID_MAP: Record<string, string> = {
+  char_bobo: 'char_futbolista',
+  char_pipa: 'char_portero',
+  char_tito: 'char_cocinero',
+  char_lula: 'char_perro',
+  char_milo: 'char_explorador',
+  char_nina: 'char_gato',
+  char_paco: 'char_bombero',
+  char_sara: 'char_policia',
+  char_hugo: 'char_explorador',
+  char_kiko: 'char_piloto',
+  char_vera: 'char_superheroe',
+  char_dani: 'char_astronauta',
+  char_leo: 'char_dinosaurio',
+  char_mia: 'char_alien',
+  char_otto: 'char_robot',
+  char_zoe: 'char_piloto',
+  char_max: 'char_piloto',
+  char_sol: 'char_mago',
+  char_bruno: 'char_vikingo',
+  char_cloe: 'char_gato',
+  char_rex: 'char_dinosaurio',
+  char_nova: 'char_astronauta',
+  char_kael: 'char_ninja',
+  char_duna: 'char_explorador',
+  char_finn: 'char_pirata',
+  char_vortex: 'char_alien',
+  char_kronos: 'char_caballero',
+  char_aura: 'char_superheroe',
+  char_draco: 'char_tiburon',
+  char_omega: 'char_caballero',
+};
+
+export function resolveCharacterId(id: string): string {
+  if (COSMETIC_MAP[id]?.category === 'character') return id;
+  if (LEGACY_CHARACTER_ID_MAP[id]) return LEGACY_CHARACTER_ID_MAP[id];
+  return 'char_futbolista';
+}
+
 const SUIT_DATA: Array<[string, string, Rarity, string, string, string, boolean?]> = [
-  ['suit_basico', 'Chándal Deportivo', 'comun', '#2563eb', '#f8fafc', 'tracksuit', true],
+  ['suit_basico', 'Equipación Clásica', 'comun', '#2563eb', '#f8fafc', 'tracksuit', true],
   ['suit_playa', 'Bañador Tropical', 'comun', '#06b6d4', '#fde047', 'swim', false],
   ['suit_obrero', 'Mono de Taller', 'comun', '#f97316', '#1e293b', 'overall', false],
   ['suit_explorador', 'Chaleco Safari', 'poco_comun', '#a16207', '#fef3c7', 'vest', false],
@@ -109,7 +368,7 @@ const BACKPACK_DATA: Array<[string, string, Rarity, string, string, string, bool
   ['pack_salvavidas', 'Flotador Salvavidas', 'comun', '#ef4444', '#ffffff', 'ring', false],
   ['pack_bateria', 'Mochila Turbo', 'poco_comun', '#eab308', '#1e293b', 'jetpack', false],
   ['pack_caparazon', 'Escudo Tortuga', 'poco_comun', '#16a34a', '#fde047', 'shell', false],
-  ['pack_espada', 'Espada de Juguete', 'raro', '#94a3b8', '#ef4444', 'sword', false],
+  ['pack_espada', 'Espada de Acero', 'raro', '#94a3b8', '#ef4444', 'sword', false],
   ['pack_cohete', 'Propulsor Jet', 'raro', '#e2e8f0', '#f97316', 'jetpack', false],
   ['pack_alas_tech', 'Alas Cibernéticas', 'epico', '#0ea5e9', '#0f172a', 'wings', false],
   ['pack_capa', 'Capa de Campeón', 'epico', '#dc2626', '#fbbf24', 'cape', false],
@@ -118,7 +377,8 @@ const BACKPACK_DATA: Array<[string, string, Rarity, string, string, string, bool
 ];
 
 const COLOR_DATA: Array<[string, string, Rarity, string, boolean?]> = [
-  ['col_azul', 'Azul Cobalto', 'comun', '#3b82f6', true],
+  ['col_original', 'Color Original', 'comun', '#3b82f6', true],
+  ['col_azul', 'Azul Cobalto', 'comun', '#2563eb', true],
   ['col_rojo', 'Rojo Rush', 'comun', '#ef4444', true],
   ['col_verde', 'Verde Esmeralda', 'comun', '#10b981', true],
   ['col_amarillo', 'Amarillo Solar', 'comun', '#facc15', false],
@@ -143,6 +403,10 @@ const CELEBRATION_DATA: Array<[string, string, Rarity, CelebrationStyle, string,
   ['cel_corona', 'Reverencia Real', 'legendario', 'crown_bow', '#f59e0b', false],
 ];
 
+export const CHARACTER_SPECS_MAP: Record<string, CharacterSpec> = Object.fromEntries(
+  CHARACTER_DATA.map((c) => [c.id, c])
+);
+
 export const COSMETIC_CATALOG: CosmeticItem[] = [
   ...CHARACTER_DATA.map((c): CosmeticItem => ({
     id: c.id,
@@ -154,7 +418,7 @@ export const COSMETIC_CATALOG: CosmeticItem[] = [
     primaryColor: c.primary,
     secondaryColor: c.secondary,
     accentColor: c.accent,
-    variantKey: c.variantKey,
+    variantKey: c.archetype,
     unlockedByDefault: Boolean(c.free),
   })),
   ...SUIT_DATA.map(([id, name, rarity, p, s, v, free]): CosmeticItem => ({
@@ -163,7 +427,7 @@ export const COSMETIC_CATALOG: CosmeticItem[] = [
     category: 'suit',
     rarity,
     price: free ? 0 : RARITY_PRICE[rarity],
-    description: `Disfraz ${name} compatible con todos los personajes.`,
+    description: `Disfraz ${name} adaptable al esqueleto 3D.`,
     primaryColor: p,
     secondaryColor: s,
     variantKey: v,
@@ -187,7 +451,7 @@ export const COSMETIC_CATALOG: CosmeticItem[] = [
     category: 'glasses',
     rarity,
     price: free ? 0 : RARITY_PRICE[rarity],
-    description: `Gafas ${name} con estilo único.`,
+    description: `Gafas ${name} ajustadas al rostro.`,
     primaryColor: p,
     secondaryColor: s,
     variantKey: v,
@@ -211,9 +475,9 @@ export const COSMETIC_CATALOG: CosmeticItem[] = [
     category: 'color',
     rarity,
     price: free ? 0 : RARITY_PRICE[rarity],
-    description: `Acabado de color ${name}.`,
+    description: `Acabado cromático ${name}.`,
     primaryColor: p,
-    variantKey: 'color',
+    variantKey: id === 'col_original' ? 'original' : 'color',
     unlockedByDefault: Boolean(free),
   })),
   ...CELEBRATION_DATA.map(([id, name, rarity, style, p, free]): CosmeticItem => ({
@@ -241,7 +505,7 @@ export const DEFAULT_OWNED_IDS: string[] = COSMETIC_CATALOG.filter((c) => c.unlo
 export const BOT_NAMES: string[] = [
   'RayoVeloz',
   'MochiSalto',
-  'CapitánBobo',
+  'CapitánRush',
   'LolaTurbo',
   'KikoPum',
   'SombraAzul',

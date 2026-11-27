@@ -1,12 +1,17 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { ALL_ANIMATION_STATES } from '../game/characters/AnimationLibrary';
 import { animateCharacterRig, buildCharacterRig, CharacterRig } from '../game/characters/CharacterMeshBuilder';
-import { CharacterLoadout } from '../game/types';
+import { CharacterAnimState, CharacterLoadout } from '../game/types';
 
 interface CharacterPreviewCanvasProps {
   loadout: CharacterLoadout;
   celebrating?: boolean;
+  animState?: CharacterAnimState;
+  showAnimationBar?: boolean;
+  showZoomControls?: boolean;
   className?: string;
 }
 
@@ -27,15 +32,23 @@ function detectSoftwareGL(): boolean {
 export const CharacterPreviewCanvas: React.FC<CharacterPreviewCanvasProps> = ({
   loadout,
   celebrating = false,
+  animState,
+  showAnimationBar = false,
+  showZoomControls = true,
   className = '',
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const rigRef = useRef<CharacterRig | null>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
-  const celebratingRef = useRef(celebrating);
-  celebratingRef.current = celebrating;
+  const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
 
-  const userYawRef = useRef(0.3);
+  const [localAnim, setLocalAnim] = useState<CharacterAnimState>('idle');
+  const activeAnim: CharacterAnimState = celebrating ? 'celebrate' : animState ?? localAnim;
+  const activeAnimRef = useRef<CharacterAnimState>(activeAnim);
+  activeAnimRef.current = activeAnim;
+
+  const userYawRef = useRef(0.32);
+  const zoomDistRef = useRef(3.25);
   const draggingRef = useRef(false);
   const lastXRef = useRef(0);
 
@@ -56,7 +69,7 @@ export const CharacterPreviewCanvas: React.FC<CharacterPreviewCanvasProps> = ({
     renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.1;
+    renderer.toneMappingExposure = 1.12;
     el.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
@@ -68,30 +81,34 @@ export const CharacterPreviewCanvas: React.FC<CharacterPreviewCanvasProps> = ({
     pmrem.dispose();
 
     const camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 40);
-    camera.position.set(0, 1.45, 3.6);
-    camera.lookAt(0, 0.85, 0);
+    camera.position.set(0, 1.35, zoomDistRef.current);
+    camera.lookAt(0, 0.78, 0);
+    cameraRef.current = camera;
 
-    const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 0.9);
+    const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 0.95);
     scene.add(hemi);
-    const key = new THREE.DirectionalLight(0xfffbeb, 1.6);
+    const key = new THREE.DirectionalLight(0xfffbeb, 1.65);
     key.position.set(3, 5, 4);
     scene.add(key);
+    const rim = new THREE.DirectionalLight(0x60a5fa, 0.7);
+    rim.position.set(-3, 3, -3.5);
+    scene.add(rim);
 
     // Pedestal 3D
-    const pedGeo = new THREE.CylinderGeometry(0.95, 1.05, 0.24, 28);
+    const pedGeo = new THREE.CylinderGeometry(0.88, 0.98, 0.22, 28);
     const pedMat = new THREE.MeshStandardMaterial({
       color: '#1e293b',
-      roughness: 0.35,
-      metalness: 0.45,
+      roughness: 0.32,
+      metalness: 0.48,
     });
-    const ringGeo = new THREE.TorusGeometry(0.96, 0.04, 8, 32);
+    const ringGeo = new THREE.TorusGeometry(0.89, 0.036, 8, 32);
     const ringMat = new THREE.MeshStandardMaterial({
       color: '#fbbf24',
       roughness: 0.2,
-      metalness: 0.7,
+      metalness: 0.72,
     });
     const pedestal = new THREE.Mesh(pedGeo, pedMat);
-    pedestal.position.y = -0.12;
+    pedestal.position.y = -0.11;
     const pedRing = new THREE.Mesh(ringGeo, ringMat);
     pedRing.rotation.x = Math.PI / 2;
     pedRing.position.y = 0.0;
@@ -141,17 +158,20 @@ export const CharacterPreviewCanvas: React.FC<CharacterPreviewCanvasProps> = ({
       elapsed += dt;
 
       if (!draggingRef.current) {
-        userYawRef.current += dt * 0.45;
+        userYawRef.current += dt * 0.35;
       }
+
+      // Actualizar zoom suave de cámara
+      const zTarget = zoomDistRef.current;
+      camera.position.z += (zTarget - camera.position.z) * Math.min(1, 10 * dt);
+      camera.position.y += (0.85 + (zTarget - 1.8) * 0.34 - camera.position.y) * Math.min(1, 10 * dt);
+      camera.lookAt(0, 0.78, 0);
+
       if (rigRef.current) {
         rigRef.current.root.rotation.y = userYawRef.current;
-        animateCharacterRig(
-          rigRef.current,
-          celebratingRef.current ? 'celebrate' : 'idle',
-          elapsed,
-          0,
-          dt
-        );
+        const speedRatio =
+          activeAnimRef.current === 'run' ? 1.0 : activeAnimRef.current === 'walk' ? 0.5 : 0;
+        animateCharacterRig(rigRef.current, activeAnimRef.current, elapsed, speedRatio, dt);
       }
 
       renderer.render(scene, camera);
@@ -177,6 +197,7 @@ export const CharacterPreviewCanvas: React.FC<CharacterPreviewCanvasProps> = ({
       }
       sceneRef.current = null;
       rigRef.current = null;
+      cameraRef.current = null;
     };
   }, []);
 
@@ -194,26 +215,86 @@ export const CharacterPreviewCanvas: React.FC<CharacterPreviewCanvasProps> = ({
     rigRef.current = nextRig;
   }, [loadout]);
 
+  const adjustZoom = (delta: number) => {
+    zoomDistRef.current = THREE.MathUtils.clamp(zoomDistRef.current + delta, 1.85, 5.2);
+  };
+
   return (
-    <div
-      ref={containerRef}
-      className={`relative cursor-grab active:cursor-grabbing ${className}`}
-      onPointerDown={(e) => {
-        draggingRef.current = true;
-        lastXRef.current = e.clientX;
-      }}
-      onPointerMove={(e) => {
-        if (!draggingRef.current) return;
-        const dx = e.clientX - lastXRef.current;
-        lastXRef.current = e.clientX;
-        userYawRef.current += dx * 0.012;
-      }}
-      onPointerUp={() => {
-        draggingRef.current = false;
-      }}
-      onPointerLeave={() => {
-        draggingRef.current = false;
-      }}
-    />
+    <div className={`relative flex flex-col ${className}`}>
+      <div
+        ref={containerRef}
+        className="relative flex-1 cursor-grab active:cursor-grabbing touch-none"
+        onPointerDown={(e) => {
+          draggingRef.current = true;
+          lastXRef.current = e.clientX;
+        }}
+        onPointerMove={(e) => {
+          if (!draggingRef.current) return;
+          const dx = e.clientX - lastXRef.current;
+          lastXRef.current = e.clientX;
+          userYawRef.current += dx * 0.012;
+        }}
+        onPointerUp={() => {
+          draggingRef.current = false;
+        }}
+        onPointerLeave={() => {
+          draggingRef.current = false;
+        }}
+        onWheel={(e) => {
+          adjustZoom(e.deltaY * 0.0025);
+        }}
+      />
+
+      {showZoomControls && (
+        <div className="absolute top-3 right-3 flex flex-col gap-1.5 z-10">
+          <button
+            type="button"
+            onClick={() => adjustZoom(-0.45)}
+            aria-label="Acercar cámara"
+            className="w-8 h-8 rounded-lg bg-slate-900/90 border border-white/15 flex items-center justify-center text-slate-200 hover:bg-slate-800 cursor-pointer"
+          >
+            <ZoomIn className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => adjustZoom(0.45)}
+            aria-label="Alejar cámara"
+            className="w-8 h-8 rounded-lg bg-slate-900/90 border border-white/15 flex items-center justify-center text-slate-200 hover:bg-slate-800 cursor-pointer"
+          >
+            <ZoomOut className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              zoomDistRef.current = 3.25;
+              userYawRef.current = 0.32;
+            }}
+            aria-label="Restablecer vista"
+            className="w-8 h-8 rounded-lg bg-slate-900/90 border border-white/15 flex items-center justify-center text-slate-200 hover:bg-slate-800 cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {showAnimationBar && !celebrating && !animState && (
+        <div className="px-2.5 py-2 border-t border-slate-800/80 bg-slate-950/90 flex items-center gap-1.5 overflow-x-auto">
+          {ALL_ANIMATION_STATES.map((st) => (
+            <button
+              key={st.id}
+              type="button"
+              onClick={() => setLocalAnim(st.id)}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer transition ${
+                localAnim === st.id
+                  ? 'bg-amber-400 text-slate-950'
+                  : 'bg-slate-800 text-slate-300 hover:text-white'
+              }`}
+            >
+              {st.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 };

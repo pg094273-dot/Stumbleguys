@@ -59,6 +59,8 @@ export function applyEquipItem(loadout: CharacterLoadout, item: CosmeticItem): C
   switch (item.category) {
     case 'character':
       next.characterId = item.id;
+      next.colorId = 'col_original';
+      next.suitId = null;
       break;
     case 'color':
       next.colorId = item.id;

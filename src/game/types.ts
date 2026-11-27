@@ -48,6 +48,24 @@ export interface CharacterLoadout {
 
 export type GameMode = 'race' | 'survival' | 'tournament';
 
+export type DifficultyLevel = 'facil' | 'normal' | 'dificil';
+
+export type BotTier = 'principiante' | 'intermedio' | 'experto';
+
+export type CharacterAnimState =
+  | 'idle'
+  | 'walk'
+  | 'run'
+  | 'jump'
+  | 'fall'
+  | 'stumble'
+  | 'slide'
+  | 'hit'
+  | 'unbalanced'
+  | 'get_up'
+  | 'celebrate'
+  | 'lose';
+
 export type QualityLevel = 'auto' | 'alta' | 'media' | 'baja';
 
 export type ControlMode = 'auto' | 'touch' | 'gamepad';
@@ -123,6 +141,10 @@ export interface WaypointDef {
   z: number;
   radius: number;
   jumpSuggested?: boolean;
+  /** Carriles alternativos en X para rutas múltiples y adelantamientos */
+  altX?: number[];
+  /** Ancho útil de paso para regular congestión */
+  corridorWidth?: number;
 }
 
 export type MapTheme =
@@ -227,6 +249,7 @@ export interface PlayerRecord {
 
 export interface GameSettings {
   quality: QualityLevel;
+  difficulty: DifficultyLevel;
   musicVolume: number;
   sfxVolume: number;
   muted: boolean;
