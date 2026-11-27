@@ -11,31 +11,29 @@ jobs:
   build-android:
     name: Generar APK Debug (y Release si hay secretos)
     runs-on: ubuntu-latest
+    env:
+      HAS_ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
 
     steps:
       - name: Descargar código fuente
         uses: actions/checkout@v4
 
-      - name: Configurar Node.js 22 (para Capacitor CLI y Vite)
+      - name: Configurar Node.js 22
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: 'npm'
 
-      - name: Configurar Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
-
-      - name: Instalar dependencias con Bun (bun.lock)
-        run: bun install --frozen-lockfile
+      - name: Instalar dependencias npm
+        run: npm ci
 
       - name: Compilar aplicación web (Vite + PWA)
-        run: bun run build
+        run: npm run build
 
       - name: Sincronizar proyecto Android con Capacitor
-        run: bunx cap sync android
+        run: npx cap sync android
 
-      - name: Configurar Java 21 (Temurin - requerido por Capacitor 8 / AGP 8.13)
+      - name: Configurar Java 21 (Temurin)
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
@@ -62,7 +60,7 @@ jobs:
           ls -lh build-artifacts/
 
       - name: Compilar APK Release Firmada (Opcional con Secretos)
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        if: ${{ env.HAS_ANDROID_KEYSTORE != '' }}
         working-directory: android
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
