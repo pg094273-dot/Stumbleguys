@@ -81,40 +81,40 @@ define(['./workbox-7e5eb42b'], (function (workbox) { 'use strict';
     "revision": "63f61c655f2bf6ee1ed67261d40e61ee"
   }, {
     "url": "pwa-512x512.png",
-    "revision": "de15b3f16d355a99cc27e9ee30959ec4"
+    "revision": "b00344a9cdb746f22c47535b28856ee8"
   }, {
     "url": "pwa-192x192.png",
-    "revision": "775f87917ba4e5ea826422be5543e51f"
+    "revision": "41ec8aec152c508ad4aafb6c7cf086d4"
   }, {
     "url": "index.html",
-    "revision": "45a15b826c0e63901995bbb7c6d0c1d6"
+    "revision": "201f3889bd472ac6cfe5e871ad6c03d5"
   }, {
     "url": "icon.svg",
     "revision": "e73fd15b75e4986ddc09c72457fbcadf"
   }, {
     "url": "apple-touch-icon.png",
-    "revision": "64b1cadf16276223958ddcf0175ee1c2"
+    "revision": "62e9d6f65b28c05f7a9770496be34c38"
   }, {
     "url": "assets/workbox-window.prod.es5-Bd17z0YL.js",
     "revision": null
   }, {
-    "url": "assets/index-pGvkSuRM.css",
+    "url": "assets/index-jJXF7_ot.css",
     "revision": null
   }, {
-    "url": "assets/index-BghnhOrA.js",
+    "url": "assets/index-CZfZ090h.js",
     "revision": null
   }, {
     "url": "apple-touch-icon.png",
-    "revision": "64b1cadf16276223958ddcf0175ee1c2"
+    "revision": "62e9d6f65b28c05f7a9770496be34c38"
   }, {
     "url": "icon.svg",
     "revision": "e73fd15b75e4986ddc09c72457fbcadf"
   }, {
     "url": "pwa-192x192.png",
-    "revision": "775f87917ba4e5ea826422be5543e51f"
+    "revision": "41ec8aec152c508ad4aafb6c7cf086d4"
   }, {
     "url": "pwa-512x512.png",
-    "revision": "de15b3f16d355a99cc27e9ee30959ec4"
+    "revision": "b00344a9cdb746f22c47535b28856ee8"
   }, {
     "url": "pwa-maskable-512x512.png",
     "revision": "63f61c655f2bf6ee1ed67261d40e61ee"
